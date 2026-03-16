@@ -16,14 +16,15 @@
                     colors: {
                         dark: {
                             bg: '#020617',
-                            card: '#0f172a'
+                            card: '#0f172a',
+                            border: '#1e293b'
                         }
                     }
                 }
             }
         }
 
-        // Détection immédiate du thème pour éviter le flash blanc
+        // Détection immédiate du thème
         if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
             document.documentElement.classList.add('dark');
         } else {
@@ -43,8 +44,7 @@
         .animate-fade-in-down { animation: fadeInDown 0.3s ease-out; }
     </style>
 </head>
-{{-- AJOUT : bg-gray-100 --}}
-<body class="bg-gray-100 font-sans antialiased transition-colors duration-300">
+<body class="bg-gray-100 dark:bg-slate-950 font-sans antialiased transition-colors duration-300">
 
     <div class="flex h-screen overflow-hidden">
         
@@ -108,7 +108,7 @@
                     <span class="text-sm font-medium">Journal Ventes</span>
                 </a>
 
-                <a href="{{ route('sales.returns.index') }}" class="flex items-center gap-3 p-3 rounded-lg hover:bg-slate-800 transition group {{ request()->routeIs('sales.returns.') || request()->routeIs('returns.') ? 'active-link' : '' }}">
+                <a href="{{ route('sales.returns.index') }}" class="flex items-center gap-3 p-3 rounded-lg hover:bg-slate-800 transition group {{ request()->routeIs('sales.returns.*') ? 'active-link' : '' }}">
                     <i class="fas fa-undo text-slate-400 group-hover:text-rose-400"></i>
                     <span class="text-sm font-medium">Retours & SAV</span>
                 </a>
@@ -131,13 +131,21 @@
                 </a>
             </nav>
 
+            {{-- FOOTER SIDEBAR AVEC LOGOUT --}}
             <div class="p-4 bg-slate-950 border-t border-slate-800">
                 <div class="flex items-center justify-between">
                     <div class="flex items-center gap-3">
-                        <div class="w-8 h-8 rounded-full bg-emerald-500 flex items-center justify-center text-xs font-bold text-white shadow-lg">ST</div>
+                        <div class="w-8 h-8 rounded-full bg-emerald-500 flex items-center justify-center text-xs font-bold text-white shadow-lg">
+                            {{ substr(Auth::user()->name ?? 'A', 0, 1) }}
+                        </div>
                         <div>
-                            <p class="text-xs font-bold">Steeve</p>
-                            <p class="text-[10px] text-slate-500 italic">Administrateur</p>
+                            <p class="text-xs font-bold text-white">{{ Auth::user()->name ?? 'Utilisateur' }}</p>
+                            <form method="POST" action="{{ route('logout') }}">
+                                @csrf
+                                <button type="submit" class="text-[10px] text-rose-500 hover:text-rose-400 font-black uppercase tracking-widest transition">
+                                    <i class="fas fa-power-off mr-1"></i> Déconnexion
+                                </button>
+                            </form>
                         </div>
                     </div>
                 </div>
@@ -147,30 +155,27 @@
         {{-- MAIN CONTENT AREA --}}
         <div class="flex-1 flex flex-col overflow-hidden">
             
-            {{-- MODIF : bg-white --}}
-            <header class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-8 shadow-sm transition-colors duration-300">
-                <h2 class="text-sm font-black text-slate-400 uppercase tracking-widest">
+            <header class="h-16 bg-white dark:bg-slate-900 border-b border-gray-200 dark:border-slate-800 flex items-center justify-between px-8 shadow-sm transition-colors duration-300">
+                <h2 class="text-sm font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest">
                     <i class="fas fa-chevron-right mr-2 text-emerald-500"></i> @yield('title')
                 </h2>
                 
                 <div class="flex items-center gap-6">
-                    {{-- BOUTON DARK MODE CORRIGÉ --}}
-                    <button onclick="toggleDarkMode()" class="relative p-2.5 rounded-xl bg-slate-50 text-slate-400 hover:scale-110 transition-all border border-slate-100 shadow-sm">
-                        <i class="fas fa-moon"></i>
-                        <i class="fas fa-sun hidden text-yellow-400"></i>
+                    {{-- BOUTON DARK MODE --}}
+                    <button onclick="toggleDarkMode()" class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-400 hover:scale-110 transition-all border border-slate-100 dark:border-slate-700 shadow-sm">
+                        <i id="theme-icon" class="fas fa-moon"></i>
                     </button>
 
-                    <span class="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] bg-slate-50 px-4 py-2 rounded-full border border-slate-100">
+                    <span class="text-[10px] font-black text-gray-400 dark:text-slate-500 uppercase tracking-[0.2em] bg-slate-50 dark:bg-slate-800 px-4 py-2 rounded-full border border-slate-100 dark:border-slate-700">
                         <i class="far fa-calendar-alt mr-2 text-emerald-500"></i> {{ now()->translatedFormat('d M Y') }}
                     </span>
                 </div>
             </header>
 
-            {{-- MODIF : bg-gray-50 --}}
-            <main class="flex-1 overflow-y-auto p-8 bg-gray-50 transition-colors duration-300">
+            <main class="flex-1 overflow-y-auto p-8 bg-gray-50 dark:bg-slate-950 transition-colors duration-300">
                 {{-- MESSAGE DE SUCCÈS --}}
                 @if(session('success'))
-                    <div class="mb-6 flex items-center justify-between bg-emerald-50 border-l-4 border-emerald-500 p-4 shadow-sm rounded-r-xl animate-fade-in-down text-emerald-800">
+                    <div class="mb-6 flex items-center justify-between bg-emerald-50 dark:bg-emerald-500/10 border-l-4 border-emerald-500 p-4 shadow-sm rounded-r-xl animate-fade-in-down text-emerald-800 dark:text-emerald-400">
                         <div class="flex items-center gap-3">
                             <i class="fas fa-check-circle text-lg"></i>
                             <span class="text-xs font-black uppercase tracking-tight">{{ session('success') }}</span>
@@ -180,10 +185,10 @@
 
                 {{-- GESTION DES ERREURS --}}
                 @if($errors->any())
-                    <div class="mb-6 bg-rose-50 border-l-4 border-rose-500 p-4 shadow-sm rounded-r-xl animate-fade-in-down text-rose-800">
+                    <div class="mb-6 bg-rose-50 dark:bg-rose-500/10 border-l-4 border-rose-500 p-4 shadow-sm rounded-r-xl animate-fade-in-down text-rose-800 dark:text-rose-400">
                         <div class="flex items-center gap-3 mb-2">
                             <i class="fas fa-exclamation-circle text-lg"></i>
-                            <span class="text-xs font-black uppercase">Erreur de saisie</span>
+                            <span class="text-xs font-black uppercase">Attention</span>
                         </div>
                         <ul class="list-disc list-inside text-[10px] font-bold uppercase">
                             @foreach ($errors->all() as $error)
@@ -201,14 +206,27 @@
     <script>
         function toggleDarkMode() {
             const html = document.documentElement;
+            const icon = document.getElementById('theme-icon');
+            
             if (html.classList.contains('dark')) {
                 html.classList.remove('dark');
                 localStorage.setItem('theme', 'light');
+                icon.classList.replace('fa-sun', 'fa-moon');
             } else {
                 html.classList.add('dark');
                 localStorage.setItem('theme', 'dark');
+                icon.classList.replace('fa-moon', 'fa-sun');
             }
         }
+
+        // Ajuster l'icône au chargement
+        window.addEventListener('load', () => {
+            const icon = document.getElementById('theme-icon');
+            if (document.documentElement.classList.contains('dark')) {
+                icon.classList.replace('fa-moon', 'fa-sun');
+            }
+        });
     </script>
+    @stack('scripts')
 </body>
 </html>
