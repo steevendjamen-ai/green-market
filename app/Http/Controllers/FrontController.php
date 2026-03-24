@@ -2,28 +2,47 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Product;
 use Illuminate\Http\Request;
+use App\Models\Product;
 
 class FrontController extends Controller
 {
     /**
-     * Affiche la page d'accueil du site (Front-End).
+     * Page d'accueil (Home)
      */
     public function index()
     {
-        // Optionnel : Récupérer les 3 derniers produits ajoutés pour les afficher en vitrine
-        $latestProducts = Product::latest()->take(3)->get();
+        // Récupérer les derniers produits (tu peux modifier)
+        $products = Product::latest()->take(8)->get();
 
-        // On retourne la vue 'welcome' en lui passant les produits
-        return view('welcome', compact('latestProducts'));
+        return view('home', compact('products'));
     }
 
     /**
-     * Affiche la page de contact ou d'autres pages publiques si besoin
+     * Page liste des produits
      */
-    public function about()
+    public function products()
     {
-        return view('about');
+        $products = Product::all();
+
+        return view('products', compact('products'));
+    }
+
+    /**
+     * Détail d’un produit
+     */
+    public function show($id)
+    {
+        $product = Product::findOrFail($id);
+
+        return view('product-details', compact('product'));
+    }
+
+    /**
+     * Page contact
+     */
+    public function contact()
+    {
+        return view('contact');
     }
 }

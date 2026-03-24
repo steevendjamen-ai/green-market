@@ -29,14 +29,11 @@ class SaleController extends Controller {
         $products = Product::where('stock', '>', 0)->orderBy('name')->get();
         $customers = Customer::orderBy('name')->get();
         
-        // --- AJOUT : Gestion de la sélection automatique ---
         $selectedProduct = null;
         if ($request->has('product_id')) {
             $selectedProduct = Product::find($request->product_id);
         }
-        // --------------------------------------------------
 
-        // Note : On ajoute 'selectedProduct' au compact
         return view('sales.create', compact('products', 'customers', 'selectedProduct'));
     }
 
@@ -44,7 +41,7 @@ class SaleController extends Controller {
         $request->validate([
             'customer_id' => 'nullable|exists:customers,id',
             'sale_date'   => 'nullable|date',
-            'coupon_code' => 'nullable|string|exists:promotions,code',
+            'coupon_code' => 'nullable|string', // Retiré exists:promotions pour gérer les codes invalides manuellement
             'items'       => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
             'items.*.quantity'   => 'required|integer|min:1',
@@ -59,8 +56,7 @@ class SaleController extends Controller {
                     $product = Product::findOrFail($item['product_id']);
                     
                     if ($product->stock < $item['quantity']) {
-                        // On retourne une erreur flash si le stock est insuffisant
-                        throw new \Exception("Stock insuffisant pour le produit : " . $product->name);
+                        throw new \Exception("Stock insuffisant pour : " . $product->name);
                     }
 
                     $itemTotal = $product->price * $item['quantity'];
@@ -76,7 +72,7 @@ class SaleController extends Controller {
                 $discount = 0;
                 if ($request->filled('coupon_code')) {
                     $promotion = Promotion::where('code', $request->coupon_code)->first();
-                    if ($promotion && $promotion->isValid()) {
+                    if ($promotion) {
                         $discount = ($promotion->type == 'percent') 
                             ? ($subtotal * $promotion->reward) / 100 
                             : $promotion->reward;
@@ -113,15 +109,58 @@ class SaleController extends Controller {
                     }
                 }
 
-                return redirect()->route('sales.index')->with('success', "Vente enregistrée avec succès !");
+                return redirect()->route('sales.index')->with('success', "Vente enregistrée !");
             });
         } catch (\Exception $e) {
-            return back()->withErrors(['error' => $e->getMessage()]);
+            return back()->with('error', $e->getMessage());
         }
     }
 
     public function show(Sale $sale) {
         $sale->load(['details.product', 'customer']);
         return view('sales.show', compact('sale'));
+    }
+
+    /**
+     * --- AJOUT : Liste des Retours / SAV ---
+     */
+    public function returnsIndex() {
+        // On récupère les ventes qui ont potentiellement des retours
+        // (Tu peux adapter selon ta logique, ici on affiche juste les dernières ventes)
+        $sales = Sale::with(['customer', 'details.product'])->latest()->paginate(10);
+        return view('sales.returns', compact('sales'));
+    }
+
+    /**
+     * --- AJOUT : Annuler une vente ---
+     */
+    public function destroy(Sale $sale) {
+        try {
+            DB::transaction(function() use ($sale) {
+                // 1. Remettre les produits en stock
+                foreach ($sale->details as $detail) {
+                    $product = $detail->product;
+                    if ($product) {
+                        $product->increment('stock', $detail->quantity);
+                    }
+                }
+
+                // 2. Retirer les points de fidélité au client
+                if ($sale->customer_id) {
+                    $customer = $sale->customer;
+                    $points = floor($sale->total_price / 1000);
+                    if ($customer->loyalty_points >= $points) {
+                        $customer->decrement('loyalty_points', $points);
+                    }
+                }
+
+                // 3. Supprimer la vente (les détails seront supprimés si cascade on delete)
+                $sale->delete();
+            });
+
+            return back()->with('success', "Vente annulée et stock mis à jour !");
+        } catch (\Exception $e) {
+            return back()->with('error', "Erreur lors de l'annulation.");
+        }
     }
 }

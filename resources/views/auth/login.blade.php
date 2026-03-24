@@ -49,7 +49,7 @@
 
         <div class="pt-2">
             <button type="submit" class="w-full bg-slate-900 hover:bg-emerald-600 text-white font-black uppercase tracking-[0.2em] p-5 rounded-2xl shadow-xl transition-all flex items-center justify-center group">
-                <span>Entrer dans le Bastion</span>
+                <span>Connecter vous</span>
                 <i class="fas fa-arrow-right ml-3 group-hover:translate-x-2 transition-transform"></i>
             </button>
         </div>

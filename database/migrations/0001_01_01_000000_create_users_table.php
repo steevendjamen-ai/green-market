@@ -17,6 +17,12 @@ return new class extends Migration
             $table->string('email')->unique();
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
+            
+            // --- AJOUT DU SYSTÈME DE RÔLES ---
+            // Par défaut, un nouvel inscrit est un 'customer' (client)
+            // Les autres valeurs possibles seront 'admin' et 'employee'
+            $table->string('role')->default('customer'); 
+
             $table->rememberToken();
             $table->timestamps();
         });

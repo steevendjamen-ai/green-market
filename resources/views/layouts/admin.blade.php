@@ -24,7 +24,6 @@
             }
         }
 
-        // Détection immédiate du thème
         if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
             document.documentElement.classList.add('dark');
         } else {
@@ -76,6 +75,11 @@
 
                 <p class="px-3 pt-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Logistique & Flux</p>
                 
+                <a href="{{ route('suppliers.index') }}" class="flex items-center gap-3 p-3 rounded-lg hover:bg-slate-800 transition group {{ request()->routeIs('suppliers.*') ? 'active-link' : '' }}">
+                    <i class="fas fa-truck-moving text-slate-400 group-hover:text-emerald-400"></i>
+                    <span class="text-sm font-medium">Gestion Fournisseurs</span>
+                </a>
+
                 <a href="{{ route('deliveries.index') }}" class="flex items-center gap-3 p-3 rounded-lg hover:bg-slate-800 transition group {{ request()->routeIs('deliveries.*') ? 'active-link' : '' }}">
                     <i class="fas fa-shipping-fast text-slate-400 group-hover:text-emerald-400"></i>
                     <span class="text-sm font-medium">Suivi Livraisons</span>
@@ -83,7 +87,7 @@
 
                 <a href="{{ route('stores.index') }}" class="flex items-center gap-3 p-3 rounded-lg hover:bg-slate-800 transition group {{ request()->routeIs('stores.*') ? 'active-link' : '' }}">
                     <i class="fas fa-store text-slate-400 group-hover:text-emerald-400"></i>
-                    <span class="text-sm font-medium">Gestion Bastions</span>
+                    <span class="text-sm font-medium">Gestion Boutique</span>
                 </a>
 
                 <a href="{{ route('products.index') }}" class="flex items-center gap-3 p-3 rounded-lg hover:bg-slate-800 transition group {{ request()->routeIs('products.index') ? 'active-link' : '' }}">
@@ -106,6 +110,13 @@
                 <a href="{{ route('sales.index') }}" class="flex items-center gap-3 p-3 rounded-lg hover:bg-slate-800 transition group {{ request()->routeIs('sales.index') ? 'active-link' : '' }}">
                     <i class="fas fa-file-invoice-dollar text-slate-400 group-hover:text-emerald-400"></i>
                     <span class="text-sm font-medium">Journal Ventes</span>
+                </a>
+
+                {{-- AJOUT ICI : GESTION DES PAIEMENTS --}}
+                <p class="px-3 pt-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Paiements & Trésorerie</p>
+                <a href="{{ route('payments.index') }}" class="flex items-center gap-3 p-3 rounded-lg hover:bg-slate-800 transition group {{ request()->routeIs('payments.*') ? 'active-link' : '' }}">
+                    <i class="fas fa-mobile-alt text-slate-400 group-hover:text-yellow-400"></i>
+                    <span class="text-sm font-medium">Historique Paiements</span>
                 </a>
 
                 <a href="{{ route('sales.returns.index') }}" class="flex items-center gap-3 p-3 rounded-lg hover:bg-slate-800 transition group {{ request()->routeIs('sales.returns.*') ? 'active-link' : '' }}">
@@ -131,7 +142,6 @@
                 </a>
             </nav>
 
-            {{-- FOOTER SIDEBAR AVEC LOGOUT --}}
             <div class="p-4 bg-slate-950 border-t border-slate-800">
                 <div class="flex items-center justify-between">
                     <div class="flex items-center gap-3">
@@ -161,7 +171,6 @@
                 </h2>
                 
                 <div class="flex items-center gap-6">
-                    {{-- BOUTON DARK MODE --}}
                     <button onclick="toggleDarkMode()" class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-400 hover:scale-110 transition-all border border-slate-100 dark:border-slate-700 shadow-sm">
                         <i id="theme-icon" class="fas fa-moon"></i>
                     </button>
@@ -173,7 +182,6 @@
             </header>
 
             <main class="flex-1 overflow-y-auto p-8 bg-gray-50 dark:bg-slate-950 transition-colors duration-300">
-                {{-- MESSAGE DE SUCCÈS --}}
                 @if(session('success'))
                     <div class="mb-6 flex items-center justify-between bg-emerald-50 dark:bg-emerald-500/10 border-l-4 border-emerald-500 p-4 shadow-sm rounded-r-xl animate-fade-in-down text-emerald-800 dark:text-emerald-400">
                         <div class="flex items-center gap-3">
@@ -183,7 +191,6 @@
                     </div>
                 @endif
 
-                {{-- GESTION DES ERREURS --}}
                 @if($errors->any())
                     <div class="mb-6 bg-rose-50 dark:bg-rose-500/10 border-l-4 border-rose-500 p-4 shadow-sm rounded-r-xl animate-fade-in-down text-rose-800 dark:text-rose-400">
                         <div class="flex items-center gap-3 mb-2">
@@ -219,7 +226,6 @@
             }
         }
 
-        // Ajuster l'icône au chargement
         window.addEventListener('load', () => {
             const icon = document.getElementById('theme-icon');
             if (document.documentElement.classList.contains('dark')) {

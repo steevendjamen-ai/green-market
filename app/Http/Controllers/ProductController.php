@@ -7,100 +7,62 @@ use App\Models\Store;
 use App\Models\Employee;
 use App\Models\Customer;
 use App\Models\Sale;
-use App\Models\Review;
+use App\Models\Supplier; // Ajouté
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage; // Ajouté pour les images
 
 class ProductController extends Controller
 {
     /**
-     * --- LE DASHBOARD (Page d'accueil dynamique) ---
-     * Cette méthode centralise toutes les données pour ta tour de contrôle.
+     * DASHBOARD : La tour de contrôle
      */
     public function dashboard()
     {
-        // Statistiques de comptage
         $totalProducts = Product::count();
         $storeCount = Store::count();
         $employeeCount = Employee::count();
         $customerCount = Customer::count();
-        
-        // Statistiques de stock
         $totalStock = Product::sum('stock');
         $lowStockCount = Product::where('stock', '<=', 10)->count();
         
-        // Calcul financier réel (Basé sur tes ventes)
+        // Calcul financier
         $totalSalesValue = Sale::sum('total_price') ?? 0; 
-        
-        // Valeur théorique du stock actuel (Prix de vente * quantité en stock)
         $totalInventoryValue = Product::selectRaw('SUM(price * stock) as total')->value('total') ?? 0;
 
-        // Récupération des données pour les tableaux du bas
         $recentProducts = Product::with('store')->latest()->take(5)->get();
         $recentSales = Sale::latest()->take(5)->get();
 
         return view('dashboard', compact(
-            'totalProducts', 
-            'totalStock', 
-            'totalInventoryValue', 
-            'totalSalesValue',
-            'storeCount', 
-            'employeeCount', 
-            'customerCount',
-            'recentProducts',
-            'recentSales',
-            'lowStockCount'
+            'totalProducts', 'totalStock', 'totalInventoryValue', 'totalSalesValue',
+            'storeCount', 'employeeCount', 'customerCount',
+            'recentProducts', 'recentSales', 'lowStockCount'
         ));
     }
 
     /**
-     * --- PRÉVISIONS DE STOCK (IA SIMPLE) ---
+     * IA & PRÉVISIONS
      */
     public function forecast()
     {
-        // On charge les produits avec leurs relations pour l'analyse
-        $products = Product::with(['store'])->get();
-        
+        // On charge les ventes (sales) pour que le calcul dans le modèle fonctionne !
+        $products = Product::with(['store', 'sales'])->get();
         return view('products.forecast', compact('products'));
     }
 
     /**
-     * --- GESTION DU STOCK BAS (Page dédiée) ---
-     */
-    public function lowStock()
-    {
-        $products = Product::with('store')
-                           ->where('stock', '<=', 10)
-                           ->orderBy('stock', 'asc')
-                           ->get();
-
-        return view('products.low_stock', compact('products'));
-    }
-
-    /**
-     * --- CATALOGUE PRODUITS (Index avec filtres) ---
+     * CATALOGUE AVEC RECHERCHE
      */
     public function index(Request $request)
     {
-        $query = Product::with(['store', 'reviews']);
+        $query = Product::with(['store', 'supplier']);
 
-        // Filtre de recherche par nom
         if ($request->filled('search')) {
             $query->where('name', 'like', '%' . $request->search . '%');
         }
 
-        // Filtre par catégorie
         if ($request->filled('category')) {
             $query->where('category', $request->category);
-        }
-
-        // Filtre par état de stock
-        if ($request->filled('stock_status')) {
-            if ($request->stock_status == 'low') {
-                $query->where('stock', '<=', 10)->where('stock', '>', 0);
-            } elseif ($request->stock_status == 'out') {
-                $query->where('stock', '<=', 0);
-            }
         }
 
         $products = $query->latest()->get();
@@ -110,58 +72,52 @@ class ProductController extends Controller
     }
 
     /**
-     * --- AJOUTER UN AVIS CLIENT ---
-     */
-    public function addReview(Request $request, Product $product)
-    {
-        $validated = $request->validate([
-            'rating'  => 'required|integer|min:1|max:5',
-            'comment' => 'nullable|string|max:500',
-        ]);
-
-        $product->reviews()->create($validated);
-
-        return redirect()->back()->with('success', 'Merci pour votre avis !');
-    }
-
-    /**
-     * --- FORMULAIRE DE CRÉATION ---
+     * FORMULAIRE DE CRÉATION (Ajout des fournisseurs)
      */
     public function create()
     {
         $stores = Store::all(); 
-        return view('products.create', compact('stores'));
+        $suppliers = Supplier::all(); // Ajouté
+        return view('products.create', compact('stores', 'suppliers'));
     }
 
     /**
-     * --- ENREGISTREMENT D'UN NOUVEAU PRODUIT ---
+     * ENREGISTREMENT (Avec gestion d'image)
      */
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name'     => 'required|string|max:255',
-            'price'    => 'required|numeric|min:0',
-            'stock'    => 'required|integer|min:0',
-            'unit'     => 'required|string',
-            'category' => 'required|string',
-            'store_id' => 'required|exists:stores,id',
+            'name'        => 'required|string|max:255',
+            'price'       => 'required|numeric|min:0',
+            'stock'       => 'required|integer|min:0',
+            'unit'        => 'required|string',
+            'category'    => 'required|string',
+            'store_id'    => 'required|exists:stores,id',
+            'supplier_id' => 'nullable|exists:suppliers,id', // Optionnel
+            'image'       => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048', // 2Mo max
         ]);
 
+        // Gestion de l'image
+        if ($request->hasFile('image')) {
+            $validated['image'] = $request->file('image')->store('products', 'public');
+        }
+
         Product::create($validated);
-        return redirect()->route('products.index')->with('success', 'Produit enregistré avec succès !');
+        return redirect()->route('products.index')->with('success', 'Produit créé avec succès !');
     }
 
     /**
-     * --- FORMULAIRE DE MODIFICATION ---
+     * MODIFICATION
      */
     public function edit(Product $product)
     {
         $stores = Store::all();
-        return view('products.edit', compact('product', 'stores'));
+        $suppliers = Supplier::all();
+        return view('products.edit', compact('product', 'stores', 'suppliers'));
     }
 
     /**
-     * --- MISE À JOUR DU PRODUIT ---
+     * MISE À JOUR (Sécurisée)
      */
     public function update(Request $request, Product $product)
     {
@@ -172,18 +128,32 @@ class ProductController extends Controller
             'unit'     => 'required|string',
             'category' => 'required|string',
             'store_id' => 'required|exists:stores,id',
+            'supplier_id' => 'nullable|exists:suppliers,id',
         ]);
 
+        // Si nouvelle image, on supprime l'ancienne
+        if ($request->hasFile('image')) {
+            if ($product->image) {
+                Storage::disk('public')->delete($product->image);
+            }
+            $validated['image'] = $request->file('image')->store('products', 'public');
+        }
+
         $product->update($validated);
-        return redirect()->route('products.index')->with('success', 'Le produit a été mis à jour !');
+        return redirect()->route('products.index')->with('success', 'Mise à jour réussie !');
     }
 
     /**
-     * --- SUPPRESSION DU PRODUIT ---
+     * SUPPRESSION
      */
     public function destroy(Product $product)
     {
+        // On supprime l'image du dossier storage avant de supprimer le produit
+        if ($product->image) {
+            Storage::disk('public')->delete($product->image);
+        }
+        
         $product->delete();
-        return redirect()->route('products.index')->with('success', 'Produit supprimé du stock.');
+        return redirect()->route('products.index')->with('success', 'Produit supprimé.');
     }
 }

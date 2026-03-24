@@ -7,17 +7,37 @@ use Illuminate\Foundation\Support\Providers\RouteServiceProvider as ServiceProvi
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Auth; // Ajouté pour la vérification
 
 class RouteServiceProvider extends ServiceProvider
 {
     /**
-     * Le chemin vers la route "home" de votre application.
-     *
-     * C'est ici que Laravel redirige les utilisateurs après l'authentification.
-     *
-     * @var string
+     * Le chemin par défaut. 
+     * Note : On garde la constante pour la compatibilité, 
+     * mais on va utiliser une logique personnalisée dans les contrôleurs.
      */
     public const HOME = '/dashboard';
+
+    /**
+     * Cette méthode permet de définir la redirection selon le rôle.
+     * Utile si tu veux appeler cette logique ailleurs.
+     */
+    public static function redirectTo()
+    {
+        $user = Auth::user();
+
+        if (!$user) {
+            return '/login';
+        }
+
+        // Logique de redirection selon le rôle
+        return match ($user->role) {
+            'admin'    => '/dashboard',
+            'employee' => '/sales', // Remplace par ta route employé
+            'customer' => '/home',  // Remplace par ta boutique client
+            default    => '/login',
+        };
+    }
 
     /**
      * Définissez les limitations de débit (Rate Limiting) pour l'application.
@@ -29,12 +49,10 @@ class RouteServiceProvider extends ServiceProvider
         });
 
         $this->routes(function () {
-            // Routes API
             Route::middleware('api')
                 ->prefix('api')
                 ->group(base_path('routes/api.php'));
 
-            // Routes Web (Celles que tu utilises pour ton interface)
             Route::middleware('web')
                 ->group(base_path('routes/web.php'));
         });

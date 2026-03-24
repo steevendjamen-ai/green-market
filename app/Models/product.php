@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
+use Carbon\Carbon;
 
 class Product extends Model
 {
@@ -11,13 +13,14 @@ class Product extends Model
 
     protected $fillable = [
         'name', 
+        'description',
         'price', 
         'stock', 
         'unit', 
-        'category', 
+        'category',
         'store_id',
-        'supplier_id', // Ajouté pour la traçabilité
-        'image'        // Ajouté si tu veux gérer des photos plus tard
+        'supplier_id', 
+        'image'        
     ];
 
     protected $casts = [
@@ -44,79 +47,76 @@ class Product extends Model
 
     public function sales()
     {
+        // Relation indispensable pour calculer les prévisions basées sur les ventes réelles
         return $this->hasMany(SaleDetail::class);
     }
 
-    public function returns()
-    {
-        return $this->hasMany(ProductReturn::class);
-    }
-
-    // --- LOGIQUE MÉTIER ---
+    // --- LOGIQUE IA & PRÉVISIONS ---
 
     /**
-     * Retourne une classe CSS Tailwind selon l'état du stock.
-     * Utilisation dans Blade : <span class="{{ $product->stock_status_color }}">
+     * Algorithme de calcul de rupture de stock.
+     * Utilisé par l'interface "IA & Prévisions".
      */
-    public function getStockStatusColorAttribute()
+    public function getStockForecast()
     {
-        if ($this->stock <= 0) return 'text-rose-600 bg-rose-50';
-        if ($this->stock <= 5) return 'text-orange-600 bg-orange-50';
-        return 'text-emerald-600 bg-emerald-50';
+        // 1. On récupère le volume des ventes des 30 derniers jours
+        $recentSales = $this->sales()
+            ->where('created_at', '>=', now()->subDays(30))
+            ->sum('quantity') ?? 0;
+
+        // Si aucune vente, on évite la division par zéro
+        if ($recentSales <= 0) {
+            return [
+                'days_left' => '∞', 
+                'status' => 'Stable',
+                'color' => 'emerald',
+                'sales_per_day' => 0
+            ];
+        }
+
+        // 2. Moyenne de sortie journalière (Vitesse de vente)
+        $salesPerDay = $recentSales / 30;
+
+        // 3. Estimation des jours restants avant stock épuisé
+        $daysLeft = floor($this->stock / $salesPerDay);
+
+        // 4. Préparation des données pour la vue Blade
+        $data = [
+            'sales_per_day' => round($salesPerDay, 2),
+            'days_left' => $daysLeft . ' jours'
+        ];
+
+        // 5. Logique des alertes visuelles
+        if ($daysLeft <= 3) {
+            return array_merge($data, ['status' => 'Critique', 'color' => 'rose']);
+        }
+        
+        if ($daysLeft <= 7) {
+            return array_merge($data, ['status' => 'Alerte', 'color' => 'orange']);
+        }
+
+        return array_merge($data, ['status' => 'Sain', 'color' => 'emerald']);
+    }
+
+    // --- ACCESSEURS (Getters pour faciliter l'affichage) ---
+
+    public function getImageUrlAttribute()
+    {
+        if ($this->image && Storage::disk('public')->exists($this->image)) {
+            return asset('storage/' . $this->image);
+        }
+        return asset('images/default-product.png'); 
+    }
+
+    public function getStockBadgeAttribute()
+    {
+        if ($this->stock <= 0) return 'bg-rose-100 text-rose-600';
+        if ($this->stock <= 10) return 'bg-orange-100 text-orange-600';
+        return 'bg-emerald-100 text-emerald-600';
     }
 
     public function averageRating()
     {
         return round($this->reviews()->avg('rating') ?? 0, 1);
-    }
-
-    public function reviews_count() 
-    {
-        return $this->reviews()->count();
-    }
-
-    /**
-     * ALGORITHME DE PRÉVISION DE STOCK (Optimisé)
-     */
-    public function getStockForecast()
-    {
-        $recentSalesCount = $this->sales()
-            ->where('created_at', '>=', now()->subDays(30))
-            ->sum('quantity');
-
-        $recentReturnsCount = $this->returns()
-            ->where('status', 'approved')
-            ->where('created_at', '>=', now()->subDays(30))
-            ->sum('quantity');
-
-        $netSales = max(0, $recentSalesCount - $recentReturnsCount);
-
-        if ($netSales <= 0) {
-            return [
-                'days_left' => '∞', 
-                'sales_per_day' => 0, 
-                'status' => 'Stable',
-                'color' => 'emerald'
-            ];
-        }
-
-        $salesPerDay = $netSales / 30;
-        $daysLeft = floor($this->stock / $salesPerDay);
-
-        // Logique de seuils Green Market
-        if ($daysLeft <= 3) {
-            return ['days_left' => $daysLeft, 'sales_per_day' => round($salesPerDay, 2), 'status' => 'Critique', 'color' => 'rose'];
-        }
-        
-        if ($daysLeft <= 7) {
-            return ['days_left' => $daysLeft, 'sales_per_day' => round($salesPerDay, 2), 'status' => 'Alerte', 'color' => 'orange'];
-        }
-
-        return [
-            'days_left' => $daysLeft,
-            'sales_per_day' => round($salesPerDay, 2),
-            'status' => 'Sain',
-            'color' => 'emerald'
-        ];
     }
 }
