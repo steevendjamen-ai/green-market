@@ -1,60 +1,71 @@
 <?php
 
-namespace App\Providers;
+namespace App\Http\Controllers\Auth;
 
-use Illuminate\Cache\RateLimiting\Limit;
-use Illuminate\Foundation\Support\Providers\RouteServiceProvider as ServiceProvider;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Auth\LoginRequest;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Auth; // Ajouté pour la vérification
+use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
 
-class RouteServiceProvider extends ServiceProvider
+class AuthenticatedSessionController extends Controller
 {
     /**
-     * Le chemin par défaut. 
-     * Note : On garde la constante pour la compatibilité, 
-     * mais on va utiliser une logique personnalisée dans les contrôleurs.
+     * Affiche la vue de connexion.
      */
-    public const HOME = '/dashboard';
-
-    /**
-     * Cette méthode permet de définir la redirection selon le rôle.
-     * Utile si tu veux appeler cette logique ailleurs.
-     */
-    public static function redirectTo()
+    public function create(): View
     {
-        $user = Auth::user();
-
-        if (!$user) {
-            return '/login';
-        }
-
-        // Logique de redirection selon le rôle
-        return match ($user->role) {
-            'admin'    => '/dashboard',
-            'employee' => '/sales', // Remplace par ta route employé
-            'customer' => '/home',  // Remplace par ta boutique client
-            default    => '/login',
-        };
+        return view('auth.login');
     }
 
     /**
-     * Définissez les limitations de débit (Rate Limiting) pour l'application.
+     * Gère la tentative d'authentification et l'aiguillage par rôle.
      */
-    public function boot(): void
+    public function store(LoginRequest $request): RedirectResponse
     {
-        RateLimiter::for('api', function (Request $request) {
-            return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
-        });
+        // 1. Validation des identifiants (Email/Password)
+        $request->authenticate();
 
-        $this->routes(function () {
-            Route::middleware('api')
-                ->prefix('api')
-                ->group(base_path('routes/api.php'));
+        // 2. Régénération de la session pour la sécurité (Anti-fixation)
+        $request->session()->regenerate();
 
-            Route::middleware('web')
-                ->group(base_path('routes/web.php'));
-        });
+        // 3. Récupération de l'utilisateur qui vient de se connecter
+        $user = Auth::user();
+
+        /**
+         * 4. LOGIQUE DE REDIRECTION STRICTE
+         * On n'utilise pas ->intended() ici pour éviter d'être renvoyé 
+         * vers le front-end si c'était la dernière page visitée.
+         */
+        
+        // Cas 1 : Tu es l'Admin (Steeve)
+        if ($user->role === 'admin') {
+            return redirect('/dashboard');
+        }
+
+        // Cas 2 : C'est un de tes employés
+        if ($user->role === 'employee') {
+            // S'assure que cette route existe dans ton web.php
+            return redirect('/sales'); 
+        }
+
+        // Cas 3 : C'est un client standard
+        // Il est renvoyé vers la boutique (Front-end)
+        return redirect('/');
+    }
+
+    /**
+     * Supprime la session authentifiée (Déconnexion).
+     */
+    public function destroy(Request $request): RedirectResponse
+    {
+        Auth::guard('web')->logout();
+
+        $request->session()->invalidate();
+
+        $request->session()->regenerateToken();
+
+        return redirect('/');
     }
 }
